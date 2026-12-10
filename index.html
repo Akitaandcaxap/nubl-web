@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>nubl OS — Mobile Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =========================================================
+       DESIGN TOKENS & iOS-INSPIRED MINIMALIST STYLING
+       ========================================================= */
+    :root {
+      --bg-canvas: #f2f2f7;
+      --bg-elevated: #ffffff;
+      --bg-grouped: #f2f2f7;
+      --text-primary: #000000;
+      --text-secondary: #6e6e73;
+      --separator: rgba(60, 60, 67, 0.14);
+      --accent: #007aff;
+      --bezel-color: #4a4845;
+      --bezel-highlight: rgba(255, 255, 255, 0.28);
+      --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dark-theme {
+      --bg-canvas: #000000;
+      --bg-elevated: #1c1c1e;
+      --bg-grouped: #000000;
+      --text-primary: #ffffff;
+      --text-secondary: #98989d;
+      --separator: rgba(255, 255, 255, 0.14);
+      --accent: #0a84ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #e5e5ea;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Titanium Phone Chassis */
+    .phone-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: padding 0.35s var(--spring-ease);
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      max-height: 92vh;
+      aspect-ratio: 390 / 844;
+      background: var(--bezel-color);
+      border-radius: 52px;
+      padding: 11px;
+      box-shadow:
+        0 0 0 2px var(--bezel-highlight),
+        0 28px 65px rgba(0, 0, 0, 0.28),
+        inset 0 0 0 2px #161618;
+      transition:
+        width 0.35s var(--spring-ease),
+        height 0.35s var(--spring-ease),
+        max-height 0.35s var(--spring-ease),
+        border-radius 0.35s var(--spring-ease),
+        padding 0.35s var(--spring-ease),
+        box-shadow 0.35s var(--spring-ease),
+        background 0.25s ease;
+    }
+
+    /* Fullscreen mode toggle from Web-Demo Settings */
+    body.fullscreen-os {
+      padding: 0;
+      background: #000000;
+    }
+
+    body.fullscreen-os .phone-stage {
+      width: 100vw;
+      height: 100vh;
+      padding: 0;
+    }
+
+    body.fullscreen-os .phone-frame {
+      width: 100vw;
+      height: 100vh;
+      max-width: 100vw;
+      max-height: 100vh;
+      aspect-ratio: auto;
+      border-radius: 0;
+      padding: 0;
+      box-shadow: none;
+      background: #000000;
+    }
+
+    body.fullscreen-os .hw-btn,
+    body.fullscreen-os .exit-fs-chip {
+      display: none !important;
+    }
+
+    body.fullscreen-os .phone-screen {
+      border-radius: 0;
+    }
+
+    .exit-fs-chip {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 200;
+      background: rgba(28, 28, 30, 0.88);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* Physical Side Buttons */
+    .hw-btn {
+      position: absolute;
+      background: var(--bezel-color);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .hw-btn:active {
+      filter: brightness(0.84);
+    }
+
+    .hw-btn-action {
+      left: -4px;
+      top: 132px;
+      width: 4px;
+      height: 30px;
+      border-radius: 3px 0 0 3px;
+    }
+
+    .hw-btn-vol-up {
+      left: -4px;
+      top: 178px;
+      width: 4px;
+      height: 54px;
+      border-radius: 3px 0 0 3px;
+    }
+
+    .hw-btn-vol-down {
+      left: -4px;
+      top: 244px;
+      width: 4px;
+      height: 54px;
+      border-radius: 3px 0 0 3px;
+    }
+
+    .hw-btn-power {
+      right: -4px;
+      top: 196px;
+      width: 4px;
+      height: 82px;
+      border-radius: 0 3px 3px 0;
+    }
+
+    /* Screen Container */
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 42px;
+      overflow: hidden;
+      background: #000000;
+    }
+
+    /* Dynamic Island */
+    .dynamic-island {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 132px;
+      height: 34px;
+      background: #000000;
+      border-radius: 20px;
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 12px;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      overflow: hidden;
+      transition:
+        width 0.42s var(--spring-ease),
+        height 0.42s var(--spring-ease),
+        border-radius 0.42s var(--spring-ease),
+        padding 0.42s var(--spring-ease);
+    }
+
+    .dynamic-island.expanded {
+      width: 260px;
+      height: 40px;
+      border-radius: 22px;
+    }
+
+    .dynamic-island.expanded-tall {
+      width: 336px;
+      height: 98px;
+      border-radius: 28px;
+      justify-content: space-between;
+      padding: 12px 16px;
+    }
+
+    .di-top-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .di-expanded-body {
+      display: none;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .dynamic-island.expanded-tall .di-expanded-body {
+      display: flex;
+    }
+
+    .di-eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+
+    .di-eq span {
+      width: 2.5px;
+      height: 4px;
+      background: #34c759;
+      border-radius: 2px;
+      transition: height 0.2s ease;
+    }
+
+    .di-eq.playing span:nth-child(1) { animation: eqBar 0.55s infinite alternate; }
+    .di-eq.playing span:nth-child(2) { animation: eqBar 0.4s infinite alternate 0.15s; }
+    .di-eq.playing span:nth-child(3) { animation: eqBar 0.65s infinite alternate 0.3s; }
+
+    @keyframes eqBar {
+      from { height: 3px; }
+      to { height: 12px; }
+    }
+
+    .di-camera {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #141724;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+    }
+
+    /* Volume HUD */
+    .vol-pill {
+      position: absolute;
+      left: 14px;
+      top: 185px;
+      width: 34px;
+      height: 124px;
+      background: rgba(28, 28, 30, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      z-index: 92;
+      padding: 5px;
+      display: flex;
+      align-items: flex-end;
+      opacity: 0;
+      transform: translateX(-16px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.28s var(--spring-ease);
+    }
+
+    .vol-pill.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .vol-fill {
+      width: 100%;
+      height: 65%;
+      background: #ffffff;
+      border-radius: 999px;
+      transition: height 0.15s ease;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 48px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 80;
+      pointer-events: none;
+    }
+
+    .status-bar.light-text {
+      color: #ffffff;
+    }
+
+    .status-bar.dark-text {
+      color: #000000;
+    }
+
+    /* =========================================================
+       BOOT LAYER (SOLID BLACK + TRANSLUCENT DMESG OVER LOGO)
+       ========================================================= */
+    .boot-layer {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 68px 22px 34px;
+      color: #ffffff;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    .boot-layer.hidden-boot {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .boot-center {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .boot-logo-wrap {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .boot-logo-img {
+      width: 124px;
+      height: 124px;
+      object-fit: contain;
+      border-radius: 26px;
+    }
+
+    /* Semi-transparent kernel logs streaming over the logo */
+    .dmesg-overlay {
+      position: absolute;
+      inset: 12px 0;
+      z-index: 5;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 8px 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      line-height: 1.38;
+      color: rgba(255, 255, 255, 0.56);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+    }
+
+    /* =========================================================
+       LOCK SCREEN (NO WIDGETS + 3-LAYER DEPTH EFFECT)
+       ========================================================= */
+    .lock-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      background: #1c1c1e;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 68px 24px 36px;
+      color: #ffffff;
+      transition: transform 0.5s var(--spring-ease), opacity 0.35s ease;
+    }
+
+    .lock-screen.unlocked {
+      transform: translateY(-100%);
+      pointer-events: none;
+    }
+
+    /* Layer 1: Background wallpaper */
+    .ls-layer-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      z-index: 1;
+    }
+
+    /* Layer 2: Clock only (no lockscreen widgets) */
+    .ls-layer-clock {
+      position: relative;
+      z-index: 2;
+      margin-top: 24px;
+      text-align: center;
+    }
+
+    .ls-date {
+      font-size: 15px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 2px;
+    }
+
+    .ls-clock {
+      font-weight: 700;
+      line-height: 0.96;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      transition: font-size 0.2s ease, transform 0.2s ease;
+    }
+
+    /* Layer 3: Foreground depth cutout overlapping lower half of clock */
+    .ls-layer-depth {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      display: none;
+    }
+
+    .ls-layer-depth.active {
+      display: block;
+    }
+
+    .ls-bottom {
+      position: relative;
+      z-index: 4;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .ls-actions {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 8px;
+    }
+
+    .ls-circle-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: #2c2c2e;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    /* =========================================================
+       HOME SCREEN & LIQUID GLASS DOCK
+       ========================================================= */
+    .home-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: #1c1c1e;
+      background-size: cover;
+      background-position: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 58px 18px 26px;
+      transition: transform 0.45s var(--spring-ease), filter 0.35s ease;
+    }
+
+    .home-screen.app-active {
+      transform: scale(0.95);
+      filter: brightness(0.82);
+    }
+
+    .pages-viewport {
+      width: 100%;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .pages-slider {
+      display: flex;
+      width: 200%;
+      height: 100%;
+      transition: transform 0.42s var(--spring-ease);
+    }
+
+    .home-page {
+      width: 50%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding-top: 6px;
+    }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px 12px;
+      justify-items: center;
+    }
+
+    .app-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .app-icon-box {
+      width: 58px;
+      height: 58px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      color: #ffffff;
+      overflow: hidden;
+      transition: transform 0.16s var(--spring-ease);
+    }
+
+    .app-tile:active .app-icon-box {
+      transform: scale(0.9);
+    }
+
+    .app-icon-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .app-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+      max-width: 74px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+
+    /* Liquid Glass Dock */
+    .liquid-dock {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 28px;
+      padding: 11px 12px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      justify-items: center;
+      margin-bottom: 12px;
+    }
+
+    .liquid-dock .app-label {
+      display: none;
+    }
+
+    /* =========================================================
+       FULL-SCREEN APP VIEWPORT (FLIP MORPH FROM ICON)
+       ========================================================= */
+    .app-viewport {
+      position: absolute;
+      z-index: 50;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      will-change: transform, border-radius;
+    }
+
+    .app-viewport.visible {
+      display: flex;
+    }
+
+    .app-header {
+      padding: 52px 18px 12px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--separator);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .app-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 64px;
+    }
+
+    .ios-group-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin: 14px 4px 6px;
+    }
+
+    .ios-card {
+      background: var(--bg-elevated);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .ios-row {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--separator);
+    }
+
+    .ios-row:last-child {
+      border-bottom: none;
+    }
+
+    /* iOS Toggle Switch */
+    .ios-switch {
+      position: relative;
+      width: 46px;
+      height: 27px;
+      flex-shrink: 0;
+    }
+
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .ios-slider {
+      position: absolute;
+      inset: 0;
+      background: #d1d1d6;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.22s ease;
+    }
+
+    .dark-theme .ios-slider {
+      background: #39393d;
+    }
+
+    .ios-slider::before {
+      content: "";
+      position: absolute;
+      width: 23px;
+      height: 23px;
+      left: 2px;
+      top: 2px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.24s var(--spring-ease);
+    }
+
+    .ios-switch input:checked + .ios-slider {
+      background: #34c759;
+    }
+
+    .ios-switch input:checked + .ios-slider::before {
+      transform: translateX(19px);
+    }
+
+    /* =========================================================
+       SOLID CONTROL CENTER & ALWAYS-ON DISPLAY
+       ========================================================= */
+    .cc-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 88;
+      background: #141416;
+      padding: 58px 18px 40px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #ffffff;
+    }
+
+    .cc-overlay.open {
+      display: flex;
+    }
+
+    .aod-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 105;
+      background: #000000;
+      color: #ffffff;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .aod-screen.active {
+      display: flex;
+    }
+
+    /* Bottom Home Bar */
+    .home-bar-zone {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 26px;
+      z-index: 98;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .home-bar-pill {
+      width: 128px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+    }
+  </style>
+</head>
+<body>
+  <button id="exitFullscreenBtn" class="exit-fs-chip hidden" onclick="setFullscreenMode(false)">
+    Выйти из полноэкранного режима
+  </button>
+
+  <div class="phone-stage">
+    <!-- Physical Side Buttons -->
+    <button class="hw-btn hw-btn-action" title="Action Button — Game Mode" onclick="toggleGameBoost()"></button>
+    <button class="hw-btn hw-btn-vol-up" title="Volume +" onclick="adjustVolume(10)"></button>
+    <button class="hw-btn hw-btn-vol-down" title="Volume -" onclick="adjustVolume(-10)"></button>
+    <button class="hw-btn hw-btn-power" title="Power / AOD" onclick="togglePower()"></button>
+
+    <div class="phone-frame" id="phoneFrame">
+      <div class="phone-screen" id="phoneScreen">
+        <!-- Dynamic Island -->
+        <div class="dynamic-island" id="dynamicIsland" onclick="toggleDynamicIsland(event)">
+          <div class="di-top-row">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="di-eq" id="diEq">
+                <span></span><span></span><span></span>
+              </div>
+              <span id="diLeft" class="truncate">nubl • Idle</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="diRightBadge" class="text-[10px] text-neutral-400 font-mono">100%</span>
+              <div class="di-camera"></div>
+            </div>
+          </div>
+
+          <div class="di-expanded-body" onclick="event.stopPropagation()">
+            <div class="min-w-0 flex-1">
+              <div id="diTrackTitle" class="text-xs font-semibold truncate">Нет активного трека</div>
+              <div id="diTrackSub" class="text-[10px] text-neutral-400 truncate">Импортируйте музыку с устройства</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="prevTrack()" class="px-2 py-1 rounded-lg bg-white/10 text-xs cursor-pointer">⏮</button>
+              <button id="diPlayBtn" onclick="togglePlayPause()" class="px-2.5 py-1 rounded-lg bg-white text-black text-xs font-bold cursor-pointer">▶</button>
+              <button onclick="nextTrack()" class="px-2 py-1 rounded-lg bg-white/10 text-xs cursor-pointer">⏭</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-bar light-text" id="statusBar">
+          <span id="sbClock">09:41</span>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <span>nubl</span>
+            <span>5G</span>
+            <span>100%</span>
+          </div>
+        </div>
+
+        <!-- Volume Pill HUD -->
+        <div class="vol-pill" id="volPill">
+          <div class="vol-fill" id="volFill"></div>
+        </div>
+
+        <!-- =====================================================
+             1. BOOT LAYER (SOLID BLACK + DMESG LOGS OVER LOGO)
+             ===================================================== -->
+        <div class="boot-layer" id="bootLayer">
+          <div class="w-full flex justify-between items-center text-[11px] font-mono text-neutral-400">
+            <span>nubl-boot • arm64</span>
+            <span id="bootPct">0%</span>
+          </div>
+
+          <div class="boot-center">
+            <div class="boot-logo-wrap">
+              <img id="bootLogoImg" class="boot-logo-img hidden" alt="nubl logo" />
+              <div id="bootLogoFallback" class="flex flex-col items-center">
+                <div class="text-4xl font-extrabold tracking-tight text-white">nubl</div>
+                <div class="text-[11px] tracking-[0.22em] uppercase text-neutral-400 mt-1">
+                  — linux kernel —
+                </div>
+              </div>
+            </div>
+            <!-- Semi-transparent kernel logs streaming over logo -->
+            <div class="dmesg-overlay" id="dmesgBox"></div>
+          </div>
+
+          <div class="w-full space-y-2.5">
+            <div class="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+              <div id="bootProgress" class="h-full bg-white w-0 transition-all duration-200"></div>
+            </div>
+            <button
+              onclick="finishBoot()"
+              class="w-full py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-neutral-300 cursor-pointer"
+            >
+              Пропустить загрузку
+            </button>
+          </div>
+        </div>
+
+        <!-- =====================================================
+             2. LOCK SCREEN (NO WIDGETS, 3-LAYER DEPTH EFFECT)
+             ===================================================== -->
+        <div class="lock-screen" id="lockScreen">
+          <!-- Layer 1: Wallpaper -->
+          <div class="ls-layer-bg" id="lsBg"></div>
+
+          <!-- Layer 2: Clock only (widgets removed) -->
+          <div class="ls-layer-clock">
+            <div class="ls-date" id="lsDate">Четверг, 10 декабря</div>
+            <div class="ls-clock" id="lsClock" style="font-size: 74px;">09:41</div>
+          </div>
+
+          <!-- Layer 3: Foreground depth mask overlapping lower half of clock -->
+          <svg class="ls-layer-depth active" id="lsDepthSvg" viewBox="0 0 390 844" preserveAspectRatio="none">
+            <path
+              d="M0,455 Q95,385 195,425 T390,395 L390,844 L0,844 Z"
+              fill="#111318"
+            />
+          </svg>
+
+          <div class="ls-bottom">
+            <div class="ls-actions">
+              <button class="ls-circle-btn" onclick="openControlCenter()" title="Пункт управления">⚡</button>
+              <button class="ls-circle-btn" onclick="openApp('wine', this)" title="Wine Games">🎮</button>
+            </div>
+            <button
+              onclick="unlockPhone()"
+              class="px-5 py-2 rounded-full bg-black/75 border border-white/20 text-xs font-medium text-white cursor-pointer"
+            >
+              Смахнуть вверх для входа
+            </button>
+          </div>
+        </div>
+
+        <!-- =====================================================
+             3. HOME SCREEN & LIQUID GLASS DOCK
+             ===================================================== -->
+        <div class="home-screen" id="homeScreen">
+          <div class="pages-viewport" id="pagesViewport">
+            <div class="pages-slider" id="pagesSlider">
+              <!-- Page 1 -->
+              <div class="home-page">
+                <div class="app-grid" id="homeGridPage1"></div>
+              </div>
+              <!-- Page 2 -->
+              <div class="home-page">
+                <div class="app-grid" id="homeGridPage2"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center gap-2">
+            <div class="flex items-center gap-2">
+              <button id="pageDot0" onclick="setHomePage(0)" class="w-2 h-2 rounded-full bg-white cursor-pointer"></button>
+              <button id="pageDot1" onclick="setHomePage(1)" class="w-2 h-2 rounded-full bg-white/35 cursor-pointer"></button>
+            </div>
+
+            <!-- Liquid Glass Dock -->
+            <div class="liquid-dock" id="dockGrid"></div>
+          </div>
+        </div>
+
+        <!-- =====================================================
+             4. FULL-SCREEN APP VIEWPORT (FLIP ANIMATED)
+             ===================================================== -->
+        <div class="app-viewport" id="appViewport">
+          <div class="app-header">
+            <button onclick="closeApp()" class="text-sm font-medium text-[var(--accent)] cursor-pointer">
+              ← Домой
+            </button>
+            <span id="appTitle" class="text-sm font-semibold">Приложение</span>
+            <span class="w-12"></span>
+          </div>
+          <div class="app-scroll" id="appBody"></div>
+        </div>
+
+        <!-- =====================================================
+             5. SOLID CONTROL CENTER & ALWAYS-ON DISPLAY
+             ===================================================== -->
+        <div class="cc-overlay" id="ccOverlay">
+          <div id="ccContent"></div>
+          <button
+            onclick="closeControlCenter()"
+            class="w-full py-2.5 rounded-xl bg-white text-black text-xs font-semibold cursor-pointer"
+          >
+            Закрыть
+          </button>
+        </div>
+
+        <div class="aod-screen" id="aodScreen" onclick="togglePower()">
+          <div class="text-5xl font-light tracking-tight" id="aodClock">09:41</div>
+          <div class="text-xs text-neutral-400 mt-2">nubl Always-On • Нажмите для пробуждения</div>
+        </div>
+
+        <!-- Home Indicator -->
+        <div class="home-bar-zone" onclick="onHomeIndicatorTap()">
+          <div class="home-bar-pill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // CUSTOM LOGO URL (ВСТАВЬ ССЫЛКУ НА СВОЙ ЛОГОТИП ЗДЕСЬ)
+    // Пример: const BOOT_LOGO_URL = "https://example.com/nubl-logo.png";
+    // =========================================================
+    const BOOT_LOGO_URL = "";
+
+    // =========================================================
+    // APPS CONFIG
+    // ВСТАВЛЯЙ ССЫЛКИ НА КАСТОМНЫЕ ИКОНКИ В ПОЛЕ `customIconUrl`
+    // КАЖДОГО ПРИЛОЖЕНИЯ (например: customIconUrl: "https://.../icon.png")
+    // =========================================================
+    const APPS = [
+      // --- Страница 1 ---
+      // ИКОНКА ПРИЛОЖЕНИЯ: Настройки -> вставь ссылку в customIconUrl ниже
+      { id: 'settings', page: 1, name: 'Настройки', color: '#8e8e93', emoji: '⚙️', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ: Музыка -> вставь ссылку в customIconUrl ниже
+      { id: 'music', page: 1, name: 'Музыка', color: '#ff2d55', emoji: '🎵', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ: Depth Lock -> вставь ссылку в customIconUrl ниже
+      { id: 'depth', page: 1, name: 'Depth Lock', color: '#007aff', emoji: '🕰️', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ: Pkg Hub -> вставь ссылку в customIconUrl ниже
+      { id: 'pkghub', page: 1, name: 'Pkg Hub', color: '#34c759', emoji: '📦', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ: Wine Games -> вставь ссылку в customIconUrl ниже
+      { id: 'wine', page: 1, name: 'Wine Games', color: '#ff3b30', emoji: '🎮', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ: nubl-sh -> вставь ссылку в customIconUrl ниже
+      { id: 'term', page: 1, name: 'nubl-sh', color: '#1c1c1e', emoji: '>_', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ: PC Sync -> вставь ссылку в customIconUrl ниже
+      { id: 'pcsync', page: 1, name: 'PC Sync', color: '#0a84ff', emoji: '💻', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ: Ядро nubl -> вставь ссылку в customIconUrl ниже
+      { id: 'kernel', page: 1, name: 'Ядро nubl', color: '#ff9500', emoji: '🐧', customIconUrl: '' },
+
+      // --- Док (Liquid Glass) ---
+      // ИКОНКА ПРИЛОЖЕНИЯ (Док): Музыка -> вставь ссылку в customIconUrl ниже
+      { id: 'dock_music', page: 'dock', name: 'Музыка', color: '#ff2d55', emoji: '🎵', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ (Док): Wine Games -> вставь ссылку в customIconUrl ниже
+      { id: 'dock_wine', page: 'dock', name: 'Wine Games', color: '#ff3b30', emoji: '🎮', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ (Док): Терминал -> вставь ссылку в customIconUrl ниже
+      { id: 'dock_term', page: 'dock', name: 'nubl-sh', color: '#1c1c1e', emoji: '>_', customIconUrl: '' },
+
+      // ИКОНКА ПРИЛОЖЕНИЯ (Док): Настройки -> вставь ссылку в customIconUrl ниже
+      { id: 'dock_set', page: 'dock', name: 'Настройки', color: '#8e8e93', emoji: '⚙️', customIconUrl: '' }
+    ];
+
+    const WALLPAPERS = [
+      { id: 'slate', name: 'Slate Mist', bg: 'linear-gradient(180deg, #2c3e50 0%, #1c222b 100%)', homeBg: 'linear-gradient(180deg, #232d3b 0%, #14171d 100%)' },
+      { id: 'alpine', name: 'Alpine Ice', bg: 'linear-gradient(180deg, #3a6073 0%, #16222a 100%)', homeBg: 'linear-gradient(180deg, #2b4554 0%, #121a21 100%)' },
+      { id: 'obsidian', name: 'Obsidian', bg: 'linear-gradient(180deg, #232526 0%, #0f1012 100%)', homeBg: 'linear-gradient(180deg, #1b1c1e 0%, #0b0b0c 100%)' }
+    ];
+
+    const audioEngine = new Audio();
+
+    const state = {
+      locked: true,
+      screenOff: false,
+      homePage: 0,
+      volume: 65,
+      gameBoost: false,
+      darkMode: false,
+      fullscreenMode: false,
+      depthEnabled: true,
+      clockSize: 74,
+      wallpaperIndex: 0,
+      activeAppId: null,
+      lastIconEl: null,
+      tracks: [],
+      currentTrackIndex: -1,
+      isPlaying: false,
+      trackProgress: 0,
+      trackDuration: 0,
+      runningGame: null,
+      games: [
+        { id: 'hl2', name: 'Half-Life 2 (ARM64EC)', backend: 'Wine 9.18 + DXVK 2.4', fps: '60 FPS', res: '1280×720' },
+        { id: 'celeste', name: 'Celeste', backend: 'Box64 + OpenGL', fps: '120 FPS', res: '1080×2340' },
+        { id: 'nfs', name: 'NFS Most Wanted', backend: 'Wine + D3D9→Vulkan', fps: '58 FPS', res: '1280×720' }
+      ],
+      termHistory: [
+        'nubl-sh 1.0 • kernel 6.12.0-nubl-arm64',
+        'Введите help для списка команд.'
+      ],
+      packages: [
+        { name: 'Telegram.apk', layer: 'Waydroid', installed: true },
+        { name: 'Obsidian.flatpak', layer: 'Flatpak', installed: true },
+        { name: 'Krita-arm64.AppImage', layer: 'AppImage', installed: false },
+        { name: 'htop_3.3.0_arm64.deb', layer: 'deb-runner', installed: false }
+      ]
+    };
+
+    audioEngine.volume = state.volume / 100;
+    audioEngine.addEventListener('timeupdate', () => {
+      state.trackProgress = audioEngine.currentTime || 0;
+      state.trackDuration = audioEngine.duration || 0;
+      const bar = document.getElementById('musicSeekBar');
+      const curEl = document.getElementById('musicCurTime');
+      const durEl = document.getElementById('musicDurTime');
+      if (bar && state.trackDuration > 0) {
+        bar.value = Math.floor((state.trackProgress / state.trackDuration) * 100);
+      }
+      if (curEl) curEl.textContent = formatSeconds(state.trackProgress);
+      if (durEl) durEl.textContent = formatSeconds(state.trackDuration);
+    });
+
+    audioEngine.addEventListener('ended', () => {
+      nextTrack();
+    });
+
+    function formatSeconds(sec) {
+      if (!sec || !isFinite(sec)) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function toggleDynamicIsland(e) {
+      if (e) e.stopPropagation();
+      const di = document.getElementById('dynamicIsland');
+      if (!di) return;
+      di.classList.toggle('expanded-tall');
+    }
+
+    function updateDynamicIslandUI() {
+      const diLeft = document.getElementById('diLeft');
+      const diBadge = document.getElementById('diRightBadge');
+      const diEq = document.getElementById('diEq');
+      const diTitle = document.getElementById('diTrackTitle');
+      const diSub = document.getElementById('diTrackSub');
+      const diPlayBtn = document.getElementById('diPlayBtn');
+
+      const currentTrack = state.tracks[state.currentTrackIndex];
+      if (diEq) diEq.classList.toggle('playing', state.isPlaying);
+      if (diPlayBtn) diPlayBtn.textContent = state.isPlaying ? '⏸' : '▶';
+
+      if (currentTrack) {
+        if (diLeft) diLeft.textContent = currentTrack.name;
+        if (diBadge) diBadge.textContent = state.isPlaying ? 'PLAY' : 'PAUSE';
+        if (diTitle) diTitle.textContent = currentTrack.name;
+        if (diSub) diSub.textContent = `${currentTrack.type || 'Local Audio'} • PipeWire`;
+      } else if (state.runningGame) {
+        if (diLeft) diLeft.textContent = state.runningGame.name;
+        if (diBadge) diBadge.textContent = state.runningGame.fps;
+        if (diTitle) diTitle.textContent = state.runningGame.name;
+        if (diSub) diSub.textContent = state.runningGame.backend;
+      } else {
+        if (diLeft) diLeft.textContent = state.gameBoost ? 'Game Boost ON' : 'nubl • Idle';
+        if (diBadge) diBadge.textContent = '100%';
+        if (diTitle) diTitle.textContent = 'Нет активного трека';
+        if (diSub) diSub.textContent = 'Импортируйте музыку с устройства';
+      }
+    }
+
+    function importLocalAudio(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      Array.from(fileList).forEach((file) => {
+        const url = URL.createObjectURL(file);
+        const cleanName = file.name.replace(/\.[^/.]+$/, '');
+        state.tracks.push({
+          name: cleanName,
+          fileName: file.name,
+          type: (file.type || 'audio/local').toUpperCase(),
+          url
+        });
+      });
+
+      if (state.currentTrackIndex === -1 && state.tracks.length > 0) {
+        playTrack(0);
+      } else {
+        updateDynamicIslandUI();
+        if (state.activeAppId === 'music') renderAppContent('music');
+      }
+    }
+
+    function playTrack(index) {
+      if (index < 0 || index >= state.tracks.length) return;
+      state.currentTrackIndex = index;
+      const track = state.tracks[index];
+      audioEngine.src = track.url;
+      audioEngine.play().then(() => {
+        state.isPlaying = true;
+        updateDynamicIslandUI();
+        if (state.activeAppId === 'music') renderAppContent('music');
+      }).catch(() => {
+        state.isPlaying = false;
+        updateDynamicIslandUI();
+      });
+    }
+
+    function togglePlayPause() {
+      if (state.tracks.length === 0) return;
+      if (state.currentTrackIndex === -1) {
+        playTrack(0);
+        return;
+      }
+      if (audioEngine.paused) {
+        audioEngine.play().then(() => {
+          state.isPlaying = true;
+          updateDynamicIslandUI();
+          if (state.activeAppId === 'music') renderAppContent('music');
+        });
+      } else {
+        audioEngine.pause();
+        state.isPlaying = false;
+        updateDynamicIslandUI();
+        if (state.activeAppId === 'music') renderAppContent('music');
+      }
+    }
+
+    function nextTrack() {
+      if (state.tracks.length === 0) return;
+      const nextIdx = (state.currentTrackIndex + 1) % state.tracks.length;
+      playTrack(nextIdx);
+    }
+
+    function prevTrack() {
+      if (state.tracks.length === 0) return;
+      const prevIdx = (state.currentTrackIndex - 1 + state.tracks.length) % state.tracks.length;
+      playTrack(prevIdx);
+    }
+
+    function seekTrack(percentVal) {
+      if (!audioEngine.duration || !isFinite(audioEngine.duration)) return;
+      audioEngine.currentTime = (Number(percentVal) / 100) * audioEngine.duration;
+    }
+
+    function launchWineGame(gameId) {
+      const game = state.games.find((g) => g.id === gameId);
+      if (!game) return;
+      state.runningGame = game;
+      state.gameBoost = true;
+      updateDynamicIslandUI();
+      if (state.activeAppId === 'wine') renderAppContent('wine');
+    }
+
+    function stopWineGame() {
+      state.runningGame = null;
+      updateDynamicIslandUI();
+      if (state.activeAppId === 'wine') renderAppContent('wine');
+    }
+
+    function runTermCommand(rawCmd) {
+      const cmd = (rawCmd || '').trim();
+      if (!cmd) return;
+      state.termHistory.push(`nubl@mobile:~$ ${cmd}`);
+
+      if (cmd === 'help') {
+        state.termHistory.push('Команды: uname -a, neofetch, ls, free -h, clear');
+      } else if (cmd === 'uname -a') {
+        state.termHistory.push('Linux nubl-phone 6.12.0-nubl-arm64 #1 SMP PREEMPT aarch64 GNU/Linux');
+      } else if (cmd === 'neofetch') {
+        state.termHistory.push('OS: nubl OS (Not Unix But Linux) • Kernel: 6.12.0-nubl-arm64 • Compositor: Wayland');
+      } else if (cmd === 'ls') {
+        state.termHistory.push('Desktop  Music  Packages  WinePrefixes  nubl.config');
+      } else if (cmd === 'free -h') {
+        state.termHistory.push('Mem: 11.4Gi total, 3.1Gi used, 8.3Gi available');
+      } else if (cmd === 'clear') {
+        state.termHistory = [];
+      } else {
+        state.termHistory.push(`nubl-sh: команда не найдена: ${cmd}`);
+      }
+
+      if (state.activeAppId === 'term') {
+        renderAppContent('term');
+      }
+    }
+
+    // =========================================================
+    // BOOT SEQUENCE & KERNEL LOGS OVER LOGO
+    // =========================================================
+    let bootTimer = null;
+    let bootPct = 0;
+
+    const DMESG_LINES = [
+      '[ 0.000000] Linux version 6.12.0-nubl-arm64 (clang 19.1.4) #1 SMP PREEMPT',
+      '[ 0.014820] nubl: Not Unix But Linux — mobile kernel patchset active',
+      '[ 0.042190] binder: binder_linux IPC driver loaded (waydroid ready)',
+      '[ 0.089412] ashmem: shared memory subsystem initialized',
+      '[ 0.134005] drm-kms: initializing 120Hz OLED mobile display pipeline',
+      '[ 0.192844] nubl-compositor: wayland spring FLIP animation engine armed',
+      '[ 0.310590] pipewire: low-latency audio graph standing by',
+      '[ 0.459102] wine-dxvk: ARM64EC + Box64 compatibility layer ready'
+    ];
+
+    function applyBootLogo() {
+      const imgEl = document.getElementById('bootLogoImg');
+      const fallbackEl = document.getElementById('bootLogoFallback');
+      if (!imgEl || !fallbackEl) return;
+
+      if (BOOT_LOGO_URL && BOOT_LOGO_URL.trim() !== '') {
+        imgEl.src = BOOT_LOGO_URL.trim();
+        imgEl.onload = () => {
+          imgEl.classList.remove('hidden');
+          fallbackEl.classList.add('hidden');
+        };
+        imgEl.onerror = () => {
+          imgEl.classList.add('hidden');
+          fallbackEl.classList.remove('hidden');
+        };
+      } else {
+        imgEl.classList.add('hidden');
+        fallbackEl.classList.remove('hidden');
+      }
+    }
+
+    function startBootSequence() {
+      const bootLayer = document.getElementById('bootLayer');
+      const dmesgBox = document.getElementById('dmesgBox');
+      const pctEl = document.getElementById('bootPct');
+      const barEl = document.getElementById('bootProgress');
+
+      if (bootTimer) {
+        clearInterval(bootTimer);
+        bootTimer = null;
+      }
+
+      bootPct = 0;
+      if (dmesgBox) dmesgBox.innerHTML = '';
+      if (pctEl) pctEl.textContent = '0%';
+      if (barEl) barEl.style.width = '0%';
+      if (bootLayer) bootLayer.classList.remove('hidden-boot');
+
+      applyBootLogo();
+
+      let idx = 0;
+      bootTimer = setInterval(() => {
+        if (idx < DMESG_LINES.length && dmesgBox) {
+          const line = document.createElement('div');
+          line.textContent = DMESG_LINES[idx];
+          dmesgBox.appendChild(line);
+          idx++;
+        }
+
+        bootPct = Math.min(100, bootPct + 12);
+        if (pctEl) pctEl.textContent = `${bootPct}%`;
+        if (barEl) barEl.style.width = `${bootPct}%`;
+
+        if (bootPct >= 100) {
+          finishBoot();
+        }
+      }, 240);
+    }
+
+    function finishBoot() {
+      if (bootTimer) {
+        clearInterval(bootTimer);
+        bootTimer = null;
+      }
+      bootPct = 100;
+      const pctEl = document.getElementById('bootPct');
+      const barEl = document.getElementById('bootProgress');
+      const bootLayer = document.getElementById('bootLayer');
+      if (pctEl) pctEl.textContent = '100%';
+      if (barEl) barEl.style.width = '100%';
+      if (bootLayer) bootLayer.classList.add('hidden-boot');
+    }
+
+    // =========================================================
+    // LOCK SCREEN, HARDWARE BUTTONS & CONTROL CENTER
+    // =========================================================
+    function unlockPhone() {
+      state.locked = false;
+      const ls = document.getElementById('lockScreen');
+      if (ls) ls.classList.add('unlocked');
+    }
+
+    function lockPhone() {
+      state.locked = true;
+      const ls = document.getElementById('lockScreen');
+      if (ls) ls.classList.remove('unlocked');
+    }
+
+    function togglePower() {
+      const aod = document.getElementById('aodScreen');
+      state.screenOff = !state.screenOff;
+      if (aod) aod.classList.toggle('active', state.screenOff);
+      if (state.screenOff) {
+        lockPhone();
+      }
+    }
+
+    function adjustVolume(delta) {
+      state.volume = Math.max(0, Math.min(100, state.volume + delta));
+      audioEngine.volume = state.volume / 100;
+      const fill = document.getElementById('volFill');
+      const pill = document.getElementById('volPill');
+      if (fill) fill.style.height = `${state.volume}%`;
+      if (pill) {
+        pill.classList.add('show');
+        clearTimeout(pill._hideTimer);
+        pill._hideTimer = setTimeout(() => pill.classList.remove('show'), 1400);
+      }
+    }
+
+    function toggleGameBoost() {
+      state.gameBoost = !state.gameBoost;
+      updateDynamicIslandUI();
+    }
+
+    function openControlCenter() {
+      const cc = document.getElementById('ccOverlay');
+      const content = document.getElementById('ccContent');
+      if (!cc || !content) return;
+
+      content.innerHTML = `
+        <div class="space-y-4">
+          <div class="text-base font-semibold">Пункт управления nubl</div>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="toggleGameBoost(); openControlCenter();" class="p-4 rounded-2xl text-left cursor-pointer ${state.gameBoost ? 'bg-green-600 text-white' : 'bg-neutral-800 text-neutral-200'}">
+              <div class="text-lg">🚀</div>
+              <div class="text-xs font-semibold mt-1">Game Boost</div>
+              <div class="text-[11px] opacity-75">${state.gameBoost ? 'Включено' : 'Выкл'}</div>
+            </button>
+            <button onclick="toggleDarkTheme(); openControlCenter();" class="p-4 rounded-2xl text-left cursor-pointer ${state.darkMode ? 'bg-blue-600 text-white' : 'bg-neutral-800 text-neutral-200'}">
+              <div class="text-lg">🌙</div>
+              <div class="text-xs font-semibold mt-1">Тёмная тема</div>
+              <div class="text-[11px] opacity-75">${state.darkMode ? 'Включено' : 'Светлая'}</div>
+            </button>
+          </div>
+          <div class="p-4 rounded-2xl bg-neutral-800 space-y-2">
+            <div class="flex justify-between text-xs">
+              <span>Громкость PipeWire</span>
+              <span>${state.volume}%</span>
+            </div>
+            <input type="range" min="0" max="100" value="${state.volume}" oninput="adjustVolume(this.value - state.volume)" class="w-full" />
+          </div>
+        </div>
+      `;
+      cc.classList.add('open');
+    }
+
+    function closeControlCenter() {
+      const cc = document.getElementById('ccOverlay');
+      if (cc) cc.classList.remove('open');
+    }
+
+    function onHomeIndicatorTap() {
+      if (state.locked) {
+        unlockPhone();
+        return;
+      }
+      if (state.activeAppId) {
+        closeApp();
+        return;
+      }
+      setHomePage(0);
+    }
+
+    // =========================================================
+    // HOME SCREEN ICONS & PAGES
+    // =========================================================
+    function renderIconContent(app) {
+      if (app.customIconUrl && app.customIconUrl.trim() !== '') {
+        return `<img src="${app.customIconUrl.trim()}" alt="${app.name}" onerror="this.remove();" />`;
+      }
+      return `<span>${app.emoji}</span>`;
+    }
+
+    function renderHomeGrids() {
+      const p1 = document.getElementById('homeGridPage1');
+      const p2 = document.getElementById('homeGridPage2');
+      const dock = document.getElementById('dockGrid');
+      if (!p1 || !p2 || !dock) return;
+
+      p1.innerHTML = '';
+      p2.innerHTML = '';
+      dock.innerHTML = '';
+
+      APPS.forEach((app) => {
+        const tile = document.createElement('div');
+        tile.className = 'app-tile';
+        tile.innerHTML = `
+          <div class="app-icon-box" style="background:${app.color};">
+            ${renderIconContent(app)}
+          </div>
+          <div class="app-label">${app.name}</div>
+        `;
+        const iconBox = tile.querySelector('.app-icon-box');
+        tile.onclick = () => openApp(app.id, iconBox);
+
+        if (app.page === 1) p1.appendChild(tile);
+        else if (app.page === 2) p2.appendChild(tile);
+        else if (app.page === 'dock') dock.appendChild(tile);
+      });
+    }
+
+    function setHomePage(idx) {
+      state.homePage = idx;
+      const slider = document.getElementById('pagesSlider');
+      const d0 = document.getElementById('pageDot0');
+      const d1 = document.getElementById('pageDot1');
+      if (slider) slider.style.transform = `translateX(-${idx * 50}%)`;
+      if (d0) d0.className = `w-2 h-2 rounded-full cursor-pointer ${idx === 0 ? 'bg-white' : 'bg-white/35'}`;
+      if (d1) d1.className = `w-2 h-2 rounded-full cursor-pointer ${idx === 1 ? 'bg-white' : 'bg-white/35'}`;
+    }
+
+    // =========================================================
+    // FLIP MORPH APP OPEN / CLOSE ANIMATIONS
+    // =========================================================
+    function normalizeAppId(rawId) {
+      const map = {
+        dock_music: 'music',
+        dock_wine: 'wine',
+        dock_term: 'term',
+        dock_set: 'settings'
+      };
+      return map[rawId] || rawId;
+    }
+
+    function openApp(rawId, iconEl) {
+      const appId = normalizeAppId(rawId);
+      const viewport = document.getElementById('appViewport');
+      const screen = document.getElementById('phoneScreen');
+      const home = document.getElementById('homeScreen');
+      const statusBar = document.getElementById('statusBar');
+      if (!viewport || !screen) return;
+
+      if (state.locked) unlockPhone();
+
+      state.activeAppId = appId;
+      state.lastIconEl = iconEl || null;
+      renderAppContent(appId);
+
+      viewport.classList.add('visible');
+      if (home) home.classList.add('app-active');
+      if (statusBar && !state.darkMode) {
+        statusBar.classList.remove('light-text');
+        statusBar.classList.add('dark-text');
+      }
+
+      if (iconEl && iconEl.getBoundingClientRect) {
+        const screenRect = screen.getBoundingClientRect();
+        const iconRect = iconEl.getBoundingClientRect();
+        const scaleX = Math.max(0.12, iconRect.width / screenRect.width);
+        const scaleY = Math.max(0.06, iconRect.height / screenRect.height);
+        const translateX = iconRect.left - screenRect.left;
+        const translateY = iconRect.top - screenRect.top;
+
+        viewport.style.transition = 'none';
+        viewport.style.inset = '0';
+        viewport.style.transformOrigin = 'top left';
+        viewport.style.borderRadius = '24px';
+        viewport.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scaleX}, ${scaleY})`;
+
+        // Принудительный reflow, чтобы браузер зафиксировал начальный кадр из иконки
+        void viewport.offsetWidth;
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            viewport.style.transition = 'transform 0.42s var(--spring-ease), border-radius 0.42s var(--spring-ease)';
+            viewport.style.transform = 'translate(0px, 0px) scale(1, 1)';
+            viewport.style.borderRadius = '0px';
+          });
+        });
+      } else {
+        viewport.style.inset = '0';
+        viewport.style.transform = 'none';
+      }
+    }
+
+    function closeApp() {
+      const viewport = document.getElementById('appViewport');
+      const screen = document.getElementById('phoneScreen');
+      const home = document.getElementById('homeScreen');
+      const statusBar = document.getElementById('statusBar');
+      if (!viewport) return;
+
+      if (home) home.classList.remove('app-active');
+      if (statusBar) {
+        statusBar.classList.remove('dark-text');
+        statusBar.classList.add('light-text');
+      }
+
+      const iconEl = state.lastIconEl;
+      if (iconEl && screen) {
+        const screenRect = screen.getBoundingClientRect();
+        const iconRect = iconEl.getBoundingClientRect();
+        const scaleX = Math.max(0.12, iconRect.width / screenRect.width);
+        const scaleY = Math.max(0.06, iconRect.height / screenRect.height);
+        const translateX = iconRect.left - screenRect.left;
+        const translateY = iconRect.top - screenRect.top;
+
+        viewport.style.transition = 'transform 0.36s var(--spring-ease), border-radius 0.36s var(--spring-ease)';
+        viewport.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scaleX}, ${scaleY})`;
+        viewport.style.borderRadius = '24px';
+
+        setTimeout(() => {
+          viewport.classList.remove('visible');
+          viewport.style.transform = 'none';
+          state.activeAppId = null;
+        }, 350);
+      } else {
+        viewport.classList.remove('visible');
+        state.activeAppId = null;
+      }
+    }
+
+    // =========================================================
+    // THEME, WALLPAPER & FULLSCREEN WEB-DEMO SETTINGS
+    // =========================================================
+    function toggleDarkTheme() {
+      state.darkMode = !state.darkMode;
+      const screen = document.getElementById('phoneScreen');
+      if (screen) screen.classList.toggle('dark-theme', state.darkMode);
+      if (state.activeAppId) renderAppContent(state.activeAppId);
+    }
+
+    function setFullscreenMode(enabled) {
+      state.fullscreenMode = Boolean(enabled);
+      document.body.classList.toggle('fullscreen-os', state.fullscreenMode);
+      const exitBtn = document.getElementById('exitFullscreenBtn');
+      if (exitBtn) exitBtn.classList.toggle('hidden', !state.fullscreenMode);
+      if (state.activeAppId === 'settings') renderAppContent('settings');
+    }
+
+    function setBezelColor(hex) {
+      document.documentElement.style.setProperty('--bezel-color', hex);
+    }
+
+    function applyWallpaper(idx) {
+      state.wallpaperIndex = idx;
+      const wp = WALLPAPERS[idx] || WALLPAPERS[0];
+      const lsBg = document.getElementById('lsBg');
+      const home = document.getElementById('homeScreen');
+      if (lsBg) lsBg.style.background = wp.bg;
+      if (home) home.style.background = wp.homeBg;
+      if (state.activeAppId === 'depth') renderAppContent('depth');
+    }
+
+    function updateLockClockStyle(sizeVal, depthEnabled) {
+      state.clockSize = Number(sizeVal);
+      state.depthEnabled = Boolean(depthEnabled);
+      const clockEl = document.getElementById('lsClock');
+      const svgEl = document.getElementById('lsDepthSvg');
+      if (clockEl) clockEl.style.fontSize = `${state.clockSize}px`;
+      if (svgEl) svgEl.classList.toggle('active', state.depthEnabled);
+    }
+
+    function togglePackageInstall(index) {
+      if (!state.packages[index]) return;
+      state.packages[index].installed = !state.packages[index].installed;
+      renderAppContent('pkghub');
+    }
+
+    // =========================================================
+    // RENDER INDIVIDUAL APP SCREENS
+    // =========================================================
+    function renderAppContent(appId) {
+      const titleEl = document.getElementById('appTitle');
+      const bodyEl = document.getElementById('appBody');
+      if (!titleEl || !bodyEl) return;
+
+      if (appId === 'music') {
+        titleEl.textContent = 'Музыка';
+        const cur = state.tracks[state.currentTrackIndex];
+        const pct = state.trackDuration > 0 ? Math.floor((state.trackProgress / state.trackDuration) * 100) : 0;
+        bodyEl.innerHTML = `
+          <div class="ios-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold">${cur ? cur.name : 'Аудио не выбрано'}</div>
+                <div class="text-xs text-[var(--text-secondary)]">${cur ? cur.fileName : 'Импортируйте треки с устройства'}</div>
+              </div>
+              <label class="px-3 py-1.5 rounded-xl bg-[#ff2d55] text-white text-xs font-semibold cursor-pointer">
+                + Импорт
+                <input type="file" accept="audio/*" multiple class="hidden" onchange="importLocalAudio(this.files)" />
+              </label>
+            </div>
+
+            <div class="space-y-1">
+              <input id="musicSeekBar" type="range" min="0" max="100" value="${pct}" oninput="seekTrack(this.value)" class="w-full" />
+              <div class="flex justify-between text-[11px] font-mono text-[var(--text-secondary)]">
+                <span id="musicCurTime">${formatSeconds(state.trackProgress)}</span>
+                <span id="musicDurTime">${formatSeconds(state.trackDuration)}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-center gap-4 pt-1">
+              <button onclick="prevTrack()" class="px-3 py-2 rounded-xl bg-black/5 text-sm cursor-pointer">⏮</button>
+              <button onclick="togglePlayPause()" class="px-5 py-2 rounded-xl bg-[#ff2d55] text-white text-sm font-semibold cursor-pointer">
+                ${state.isPlaying ? 'Пауза' : 'Играть'}
+              </button>
+              <button onclick="nextTrack()" class="px-3 py-2 rounded-xl bg-black/5 text-sm cursor-pointer">⏭</button>
+            </div>
+          </div>
+
+          <div class="ios-group-title">Библиотека (${state.tracks.length})</div>
+          <div class="ios-card">
+            ${
+              state.tracks.length === 0
+                ? `<div class="p-4 text-xs text-[var(--text-secondary)]">Список пуст. Нажмите «+ Импорт», чтобы загрузить MP3/WAV/FLAC с устройства.</div>`
+                : state.tracks
+                    .map(
+                      (t, idx) => `
+                <div onclick="playTrack(${idx})" class="ios-row cursor-pointer">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate ${idx === state.currentTrackIndex ? 'text-[#ff2d55]' : ''}">${t.name}</div>
+                    <div class="text-[11px] text-[var(--text-secondary)]">${t.type}</div>
+                  </div>
+                  <span class="text-xs">${idx === state.currentTrackIndex && state.isPlaying ? '🔊' : '▶'}</span>
+                </div>`
+                    )
+                    .join('')
+            }
+          </div>
+        `;
+        return;
+      }
+
+      if (appId === 'wine') {
+        titleEl.textContent = 'Wine Games';
+        bodyEl.innerHTML = `
+          ${
+            state.runningGame
+              ? `<div class="ios-card p-4 mb-3 border border-red-500/30 space-y-2">
+                  <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-red-500">● АКТИВНАЯ СЕССИЯ</span>
+                    <span class="text-xs font-mono">${state.runningGame.fps} • ${state.runningGame.res}</span>
+                  </div>
+                  <div class="text-sm font-semibold">${state.runningGame.name}</div>
+                  <div class="text-xs text-[var(--text-secondary)]">${state.runningGame.backend}</div>
+                  <button onclick="stopWineGame()" class="w-full py-2 rounded-xl bg-red-500 text-white text-xs font-semibold cursor-pointer">
+                    Завершить процесс Wine
+                  </button>
+                </div>`
+              : ''
+          }
+          <div class="ios-group-title">Библиотека Windows / x86_64</div>
+          <div class="ios-card">
+            ${state.games
+              .map(
+                (g) => `
+              <div class="ios-row">
+                <div>
+                  <div class="text-xs font-semibold">${g.name}</div>
+                  <div class="text-[11px] text-[var(--text-secondary)]">${g.backend}</div>
+                </div>
+                <button onclick="launchWineGame('${g.id}')" class="px-3 py-1.5 rounded-xl bg-[#007aff] text-white text-xs font-semibold cursor-pointer">
+                  Запуск
+                </button>
+              </div>`
+              )
+              .join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (appId === 'term') {
+        titleEl.textContent = 'nubl-sh';
+        bodyEl.innerHTML = `
+          <div class="rounded-2xl bg-[#111215] text-green-400 font-mono text-[11px] p-3.5 space-y-1.5 min-h-[280px]">
+            ${state.termHistory.map((line) => `<div>${line}</div>`).join('')}
+          </div>
+          <form onsubmit="event.preventDefault(); const inp = document.getElementById('termInput'); runTermCommand(inp.value); inp.value='';" class="mt-3 flex gap-2">
+            <input id="termInput" type="text" placeholder="uname -a, neofetch, ls, free -h..." class="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--separator)] text-xs font-mono" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#007aff] text-white text-xs font-semibold cursor-pointer">Run</button>
+          </form>
+        `;
+        return;
+      }
+
+      if (appId === 'depth') {
+        titleEl.textContent = 'Depth Lock';
+        bodyEl.innerHTML = `
+          <div class="ios-group-title">Экран блокировки</div>
+          <div class="ios-card">
+            <div class="ios-row">
+              <span class="text-xs font-medium">3-слойный Depth Effect</span>
+              <label class="ios-switch">
+                <input type="checkbox" ${state.depthEnabled ? 'checked' : ''} onchange="updateLockClockStyle(${state.clockSize}, this.checked)" />
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+            <div class="ios-row flex-col items-stretch">
+              <div class="flex justify-between text-xs">
+                <span>Размер часов</span>
+                <span>${state.clockSize}px</span>
+              </div>
+              <input type="range" min="54" max="96" value="${state.clockSize}" oninput="updateLockClockStyle(this.value, ${state.depthEnabled}); renderAppContent('depth');" />
+            </div>
+          </div>
+
+          <div class="ios-group-title">Обои</div>
+          <div class="ios-card">
+            ${WALLPAPERS.map(
+              (wp, i) => `
+              <div onclick="applyWallpaper(${i})" class="ios-row cursor-pointer">
+                <span class="text-xs font-medium">${wp.name}</span>
+                <span class="text-xs text-[var(--accent)]">${state.wallpaperIndex === i ? '✓ Выбрано' : ''}</span>
+              </div>`
+            ).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (appId === 'pkghub') {
+        titleEl.textContent = 'Pkg Hub';
+        bodyEl.innerHTML = `
+          <div class="ios-group-title">Универсальные пакеты</div>
+          <div class="ios-card">
+            ${state.packages
+              .map(
+                (pkg, idx) => `
+              <div class="ios-row">
+                <div>
+                  <div class="text-xs font-semibold">${pkg.name}</div>
+                  <div class="text-[11px] text-[var(--text-secondary)]">Слой: ${pkg.layer}</div>
+                </div>
+                <button onclick="togglePackageInstall(${idx})" class="px-3 py-1 rounded-xl text-xs font-semibold cursor-pointer ${pkg.installed ? 'bg-neutral-200 text-black' : 'bg-[#34c759] text-white'}">
+                  ${pkg.installed ? 'Удалить' : 'Установить'}
+                </button>
+              </div>`
+              )
+              .join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (appId === 'pcsync') {
+        titleEl.textContent = 'PC Sync';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-4 space-y-2">
+            <div class="text-sm font-bold">ThinkPad T14 Gen 1 • CachyOS</div>
+            <div class="text-xs text-[var(--text-secondary)]">Статус: Подключено по Wayland / ADB Bridge</div>
+            <div class="text-xs text-green-600 font-medium">● Общий буфер обмена и уведомления активны</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (appId === 'kernel') {
+        titleEl.textContent = 'Ядро nubl';
+        bodyEl.innerHTML = `
+          <div class="ios-card">
+            <div class="ios-row"><span class="text-xs">Версия ядра</span><span class="text-xs font-mono">6.12.0-nubl-arm64</span></div>
+            <div class="ios-row"><span class="text-xs">Расшифровка</span><span class="text-xs">Not Unix But Linux</span></div>
+            <div class="ios-row"><span class="text-xs">Waydroid Binder</span><span class="text-xs text-green-600">Active</span></div>
+            <div class="ios-row"><span class="text-xs">Композитор</span><span class="text-xs">Wayland Spring FLIP</span></div>
+          </div>
+        `;
+        return;
+      }
+
+      // Default: Settings (including Web-Demo Settings)
+      titleEl.textContent = 'Настройки';
+      bodyEl.innerHTML = `
+        <div class="ios-group-title">Web-Demo Settings</div>
+        <div class="ios-card">
+          <div class="ios-row">
+            <div>
+              <div class="text-xs font-semibold">Fullscreen Mode</div>
+              <div class="text-[11px] text-[var(--text-secondary)]">Развернуть ОС на весь экран браузера</div>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" ${state.fullscreenMode ? 'checked' : ''} onchange="setFullscreenMode(this.checked)" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <div class="ios-row cursor-pointer" onclick="closeApp(); startBootSequence();">
+            <span class="text-xs font-medium text-[var(--accent)]">Перезагрузить с логами ядра</span>
+            <span class="text-xs">↻</span>
+          </div>
+        </div>
+
+        <div class="ios-group-title">Внешний вид и корпус</div>
+        <div class="ios-card">
+          <div class="ios-row">
+            <span class="text-xs font-medium">Тёмная тема системы</span>
+            <label class="ios-switch">
+              <input type="checkbox" ${state.darkMode ? 'checked' : ''} onchange="toggleDarkTheme()" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <div class="ios-row">
+            <span class="text-xs font-medium">Цвет титановой рамки</span>
+            <div class="flex gap-2">
+              <button onclick="setBezelColor('#4a4845')" class="w-5 h-5 rounded-full bg-[#4a4845] border border-black/20 cursor-pointer"></button>
+              <button onclick="setBezelColor('#1c1c1e')" class="w-5 h-5 rounded-full bg-[#1c1c1e] border border-black/20 cursor-pointer"></button>
+              <button onclick="setBezelColor('#d2cec7')" class="w-5 h-5 rounded-full bg-[#d2cec7] border border-black/20 cursor-pointer"></button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // CLOCK SYNC & INITIALIZATION
+    // =========================================================
+    function updateClocks() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const timeStr = `${hh}:${mm}`;
+
+      const sb = document.getElementById('sbClock');
+      const ls = document.getElementById('lsClock');
+      const aod = document.getElementById('aodClock');
+      if (sb) sb.textContent = timeStr;
+      if (ls) ls.textContent = timeStr;
+      if (aod) aod.textContent = timeStr;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHomeGrids();
+      applyWallpaper(0);
+      updateClocks();
+      updateDynamicIslandUI();
+      setInterval(updateClocks, 15000);
+      startBootSequence();
+    });
+  </script>
+</body>
+</html>
